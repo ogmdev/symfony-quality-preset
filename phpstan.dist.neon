@@ -1,0 +1,12 @@
+includes:
+    - config/phpstan.neon
+
+parameters:
+    paths:
+        - src
+        - bin/sync-agent-rules
+        - rector.php
+        - .php-cs-fixer.dist.php
+    tmpDir: var/cache/phpstan
+    symfony:
+        containerXmlPath: null

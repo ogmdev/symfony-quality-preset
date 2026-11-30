@@ -1,0 +1,8 @@
+includes:
+    - phpstan.dist.neon
+    - config/phpstan-tests.neon
+
+parameters:
+    paths!:
+        - tests
+    tmpDir: var/cache/phpstan-tests

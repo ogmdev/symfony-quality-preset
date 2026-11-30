@@ -1,0 +1,218 @@
+# symfony-quality-preset
+
+Shared quality tooling for Symfony applications, so that several projects stop maintaining diverging copies of the same configs:
+
+- two PHPStan base configs: level 9 for the code, level 8 for `tests/`, no baseline;
+- a Rector config factory: PHP, Composer-based, attribute and prepared sets, the compiled container, common skips, cache, opt-in name imports, parallel runs;
+- a PHP CS Fixer config factory: `@Symfony`, `@Symfony:risky` and strict types;
+- agent rules, synced into the project's `AGENTS.md`.
+
+## Install
+
+The package is installed from GitHub:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/ogmdev/symfony-quality-preset" }
+    ],
+    "require-dev": {
+        "ogmdev/symfony-quality-preset": "^0.1"
+    }
+}
+```
+
+It brings PHPStan with `phpstan-symfony` and `phpstan-deprecation-rules`, `phpstan/extension-installer`, Rector and PHP CS Fixer. Allow the extension installer in `composer.json`:
+
+```json
+{
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}
+```
+
+The extension installer loads every installed PHPStan extension, its rules included: the project's configs need no `includes` of `vendor/phpstan/*`. Add the ones that fit the project: `phpstan/phpstan-doctrine`, `phpstan/phpstan-phpunit`, `phpstan/phpstan-strict-rules`. `vincentlanglet/twig-cs-fixer` covers the Twig templates.
+
+PHPStan and Rector read the compiled dev container: run `bin/console cache:warmup --env=dev` before them, in CI too.
+
+## File names
+
+The configs take the names the Symfony Flex recipes create. The `.dist` file is versioned; the same name without `.dist` is a developer's local override, ignored by git. No script passes `--config`: each tool finds its own file, and the local override keeps working.
+
+| Tool | Versioned | Local, ignored |
+|---|---|---|
+| PHPStan | `phpstan.dist.neon` | `phpstan.neon` |
+| PHPStan, tests | `phpstan.tests.dist.neon` | `phpstan.tests.neon` |
+| PHP CS Fixer | `.php-cs-fixer.dist.php` | `.php-cs-fixer.php` |
+| Rector | `rector.php` | — |
+
+`phpstan.tests.dist.neon` follows no recipe: it takes the same form, with the `.tests` variant written like `.env.test`.
+
+## PHPStan
+
+The code:
+
+```neon
+# phpstan.dist.neon
+includes:
+    - vendor/ogmdev/symfony-quality-preset/config/phpstan.neon
+
+parameters:
+    paths:
+        - src
+```
+
+The tests, in a second analysis:
+
+```neon
+# phpstan.tests.dist.neon
+includes:
+    - phpstan.dist.neon
+    - vendor/ogmdev/symfony-quality-preset/config/phpstan-tests.neon
+
+parameters:
+    paths!:
+        - tests
+```
+
+```bash
+vendor/bin/phpstan analyse
+vendor/bin/phpstan analyse --configuration=phpstan.tests.dist.neon
+```
+
+`config/phpstan.neon` sets:
+
+- `level: 9`;
+- `reportUnmatchedIgnoredErrors: true`, so an ignored error that no longer matches fails the analysis;
+- `tmpDir` to the project's `var/cache/phpstan`;
+- `symfony.containerXmlPath` to the project's `var/cache/dev/App_KernelDevDebugContainer.xml`.
+
+`config/phpstan-tests.neon` sets `level: 8` and `tmpDir` to `var/cache/phpstan-tests`, so that both analyses keep their own cache. Included after the project's `phpstan.dist.neon`, it replaces the level that file sets: a project at level 10 still analyses its tests at level 8. To raise the tests level, set `level` in `phpstan.tests.dist.neon` itself.
+
+Both paths are relative to the installed config, so they land in the project's `var/cache/` whatever directory PHPStan runs from. They expect the default `vendor` directory. A project whose kernel lives elsewhere, such as a bundle with its test kernel under `tests/Application/`, sets its own `symfony.containerXmlPath`.
+
+A project without the extension installer includes the extensions by hand, before the preset: `phpstan-symfony/extension.neon` sets `symfony.containerXmlPath` to `null`, and the last include wins.
+
+A project may raise either level, never lower it. The baseline policy is to keep none: a new error is fixed, not baselined.
+
+## Rector
+
+`RectorPreset::configure()` returns a `RectorConfigBuilder`. The project adds its paths, and its own skips and sets:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Ogmdev\SymfonyQualityPreset\RectorPreset;
+
+return RectorPreset::configure(__DIR__)
+    ->withPaths([
+        __DIR__.'/src',
+        __DIR__.'/tests',
+    ]);
+```
+
+The preset:
+
+- applies the PHP sets of the `php` constraint in `composer.json`;
+- applies the Composer-based sets of the installed packages, detected by Rector: Symfony, Doctrine, Twig, PHPUnit;
+- turns annotations into attributes for Symfony, for Doctrine when `doctrine/orm` is installed and for PHPUnit when `phpunit/phpunit` is installed;
+- applies the prepared sets `deadCode`, `codeQuality`, `typeDeclarations` and `symfonyCodeQuality`, plus `doctrineCodeQuality` when `doctrine/orm` is installed;
+- reads the compiled container from `var/cache/dev/App_KernelDevDebugContainer.xml`, and refuses to run without it;
+- skips `config/reference.php`, `config/bundles.php` and `var/`;
+- caches in `var/cache/rector`;
+- leaves names as written. Pass `importNames: true` to import them and remove unused imports, docblocks and global short classes left alone;
+- runs 3 processes in parallel. Pass `parallelProcesses:` to change that, or chain `->withoutParallel()`.
+
+It leaves out `codingStyle`, `privatization` and `symfonyConfigs`. A project that wants one chains a second `withPreparedSets()`, which adds to the first:
+
+```php
+return RectorPreset::configure(__DIR__)
+    ->withPreparedSets(privatization: true)
+    ->withPaths([__DIR__.'/src']);
+```
+
+`withSkip()` adds to the preset's skips; it does not replace them.
+
+`symfonyContainerXml:` takes another container path, relative to the project root. A project that compiles no container, such as a bundle, passes `symfonyContainerXml: null`.
+
+Rector reads `composer.json` and `vendor/composer/installed.json` from the working directory, so the preset refuses to run from anywhere but the project root it was given.
+
+## PHP CS Fixer
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Ogmdev\SymfonyQualityPreset\PhpCsFixerPreset;
+
+return PhpCsFixerPreset::configure(__DIR__);
+```
+
+The config:
+
+- applies `@Symfony`, `@Symfony:risky` and `declare_strict_types`;
+- turns `static_lambda` off when `pestphp/pest` is installed, since Pest binds `$this` to its test closures;
+- finds the PHP files of the project root and of the Castor tasks in `.castor/`, except `var/`, `vendor/`, `public/assets/`, `assets/vendor/`, `config/reference.php`, `config/bundles.php` and the other dot directories.
+
+The project adds its own exclusions through `finder()`, and its own rules through `setRules()`:
+
+```php
+$config = PhpCsFixerPreset::configure(
+    __DIR__,
+    PhpCsFixerPreset::finder(__DIR__)->notPath('mate/extensions.php'),
+);
+
+return $config->setRules([
+    ...$config->getRules(),
+    'final_class' => true,
+]);
+```
+
+`@Symfony:risky` holds `psr_autoloading`, which renames a class to match its file: declare test helper classes in their own autoloaded files, not in `tests/Pest.php`.
+
+## Agent rules
+
+`ai/quality.md` is the quality contract that coding agents follow in every project. `sync-agent-rules` copies it into the project's `AGENTS.md`, between two markers:
+
+```markdown
+<!-- BEGIN OGMDEV_QUALITY_PRESET -->
+...
+<!-- END OGMDEV_QUALITY_PRESET -->
+```
+
+```bash
+vendor/bin/sync-agent-rules
+vendor/bin/sync-agent-rules --check
+```
+
+Run from the project root, it:
+
+- appends the block to an `AGENTS.md` that has none, and creates the file if it is missing;
+- replaces the block on the next run, and leaves the rest of the file byte for byte, such as the Flex recipe section and the project's own;
+- refuses an `AGENTS.md` whose markers do not pair, without writing.
+
+`--check` writes nothing, and exits non-zero when the block is missing or differs from `ai/quality.md`. Run it in the project's quality task, so that a hand edit or an outdated block fails CI.
+
+The block lives in `AGENTS.md` rather than in `vendor/` because every agent reads `AGENTS.md` and none follows an import into `vendor/`. It stays versioned, so it is read in review.
+
+The rules name two Castor tasks, which each project defines: `quality:check` runs every check read-only, `sync-agent-rules --check` included; `quality:fix` runs PHP CS Fixer, then Rector.
+
+## Development
+
+```bash
+composer install
+composer test
+composer phpstan
+composer php-cs-fixer
+composer rector
+```
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

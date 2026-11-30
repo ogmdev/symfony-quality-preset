@@ -1,0 +1,67 @@
+{
+    "name": "ogmdev/symfony-quality-preset",
+    "description": "Shared quality tooling for Symfony applications: PHPStan base configs, Rector and PHP CS Fixer config factories, and agent rules synced into AGENTS.md.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": [
+        "symfony",
+        "phpstan",
+        "rector",
+        "php-cs-fixer",
+        "quality",
+        "agents"
+    ],
+    "require": {
+        "php": "^8.4",
+        "friendsofphp/php-cs-fixer": "^3.75",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-symfony": "^2.1",
+        "rector/rector": "^2.9"
+    },
+    "require-dev": {
+        "pestphp/pest": "^5.0",
+        "pestphp/pest-plugin-phpstan": "^5.0"
+    },
+    "suggest": {
+        "phpstan/phpstan-doctrine": "Doctrine-aware PHPStan rules, loaded through phpstan/extension-installer",
+        "phpstan/phpstan-phpunit": "PHPUnit-aware PHPStan rules, loaded through phpstan/extension-installer",
+        "phpstan/phpstan-strict-rules": "Stricter PHPStan rules, loaded through phpstan/extension-installer",
+        "vincentlanglet/twig-cs-fixer": "A coding standard for Twig templates"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ogmdev\\SymfonyQualityPreset\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ogmdev\\SymfonyQualityPreset\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/sync-agent-rules"
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "scripts": {
+        "test": "pest",
+        "phpstan": [
+            "phpstan analyse --memory-limit=512M --no-progress",
+            "phpstan analyse --configuration=phpstan.tests.dist.neon --memory-limit=512M --no-progress"
+        ],
+        "php-cs-fixer": [
+            "@putenv PHP_CS_FIXER_IGNORE_ENV=1",
+            "php-cs-fixer fix --dry-run --diff"
+        ],
+        "rector": "rector process --dry-run --no-progress-bar"
+    }
+}

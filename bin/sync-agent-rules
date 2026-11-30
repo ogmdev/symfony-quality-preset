@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Ogmdev\SymfonyQualityPreset\AgentRules;
+
+require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__).'/vendor/autoload.php';
+
+$arguments = is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [];
+$options = array_values(array_filter(array_slice($arguments, 1), is_string(...)));
+$unknown = array_diff($options, ['--check']);
+
+if ([] !== $unknown) {
+    fwrite(\STDERR, sprintf("Unknown option [%s]. Usage: sync-agent-rules [--check]\n", implode(' ', $unknown)));
+    exit(2);
+}
+
+$check = in_array('--check', $options, true);
+$agentsMdPath = getcwd().'/AGENTS.md';
+$agentsMd = is_file($agentsMdPath) ? (string) file_get_contents($agentsMdPath) : '';
+$rules = AgentRules::fromPackage();
+
+try {
+    $synced = $rules->isSyncedIn($agentsMd);
+    $updated = $rules->syncedInto($agentsMd);
+} catch (RuntimeException $exception) {
+    fwrite(\STDERR, $exception->getMessage()."\n");
+    exit(1);
+}
+
+if ($check) {
+    if (!$synced) {
+        fwrite(\STDERR, "The quality rules block of AGENTS.md is missing or out of date: run vendor/bin/sync-agent-rules.\n");
+        exit(1);
+    }
+
+    echo "The quality rules block of AGENTS.md is up to date.\n";
+    exit(0);
+}
+
+if ($synced) {
+    echo "The quality rules block of AGENTS.md is already up to date.\n";
+    exit(0);
+}
+
+file_put_contents($agentsMdPath, $updated);
+echo "Synced the quality rules block into AGENTS.md.\n";
