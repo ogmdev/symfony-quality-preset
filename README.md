@@ -276,6 +276,12 @@ The preset offers no baseline and no progressive level: the zero-baseline policy
 6. Run PHP CS Fixer: `vendor/bin/php-cs-fixer fix`, last, so that it formats what Rector wrote.
 7. Sync the agent rules with `vendor/bin/sync-agent-rules`, and define the check and fix commands they name.
 
+## Upgrade from 0.2
+
+- Change the constraint to `^0.3`: under 1.0, `^0.2` excludes 0.3. Until the package is on Packagist, keep or add the `vcs` repository of the [Install](#install) section.
+- The agent rules block does not change for a project that names no command: `sync-agent-rules --check` keeps passing without a sync. A project that does not run Castor names its commands in `extra.symfony-quality-preset`, then runs `vendor/bin/sync-agent-rules`.
+- The tests analysis no longer inherits the `ignoreErrors` of `phpstan.dist.neon`. A project that keeps none, as the policy asks, has nothing to do. Otherwise, repeat in `phpstan.tests.dist.neon` the entries that hide an error of `tests/`, and drop any `reportUnmatched: false` added only to keep the tests analysis green.
+
 ## Upgrade from 0.1
 
 - Run Rector before PHP CS Fixer in the `quality:fix` Castor task.
