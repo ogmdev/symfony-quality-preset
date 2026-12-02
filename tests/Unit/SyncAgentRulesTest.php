@@ -111,17 +111,30 @@ it('fails the check without an AGENTS.md', function (): void {
         ->and($this->project.'/AGENTS.md')->not->toBeFile();
 });
 
-it('passes the check once synced, and leaves the file alone on the next sync', function (): void {
-    writeFile($this->project.'/AGENTS.md', FLEX_SECTION);
+it('passes the check once synced, and leaves the file alone on the next sync, in the line endings of the file', function (string $lineEnding): void {
+    writeFile($this->project.'/AGENTS.md', str_replace("\n", $lineEnding, FLEX_SECTION));
     syncAgentRules($this->project);
     $synced = file_get_contents($this->project.'/AGENTS.md');
 
     $check = syncAgentRules($this->project, ['--check']);
     syncAgentRules($this->project);
 
-    expect($check['exitCode'])->toBe(0, output($check))
+    expect($synced)->toBe(str_replace("\n", $lineEnding, FLEX_SECTION."\n".syncedBlock()."\n"))
+        ->and($check['exitCode'])->toBe(0, output($check))
         ->and(file_get_contents($this->project.'/AGENTS.md'))->toBe($synced);
-});
+})->with([
+    'LF' => ["\n"],
+    'CRLF' => ["\r\n"],
+]);
+
+it('writes the rules in the line endings of AGENTS.md, whatever those of ai/quality.md', function (string $lineEnding): void {
+    $rules = new AgentRules("## Quality\r\n\r\n- Run `%check-command%`.\r\n");
+
+    expect($rules->syncedInto('# AGENTS.md'.$lineEnding))->toBe(str_replace("\n", $lineEnding, "# AGENTS.md\n\n".AgentRules::BEGIN_MARKER."\n## Quality\n\n- Run `./castor quality:check`.\n".AgentRules::END_MARKER."\n"));
+})->with([
+    'LF' => ["\n"],
+    'CRLF' => ["\r\n"],
+]);
 
 it('refuses an AGENTS.md whose markers do not pair, without writing', function (string $agentsMd): void {
     writeFile($this->project.'/AGENTS.md', $agentsMd);
