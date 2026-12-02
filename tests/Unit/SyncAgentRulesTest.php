@@ -127,6 +127,30 @@ it('passes the check once synced, and leaves the file alone on the next sync, in
     'CRLF' => ["\r\n"],
 ]);
 
+it('follows the line ending of the block, or of the first line, in a file that mixes them', function (string $agentsMd, string $expected): void {
+    writeFile($this->project.'/AGENTS.md', $agentsMd);
+
+    $check = syncAgentRules($this->project, ['--check']);
+    syncAgentRules($this->project);
+
+    expect(file_get_contents($this->project.'/AGENTS.md'))->toBe($expected)
+        ->and(syncAgentRules($this->project, ['--check'])['exitCode'])->toBe(0)
+        ->and($check['exitCode'])->toBe($agentsMd === $expected ? 0 : 1);
+})->with([
+    'LF with one pasted CRLF line, no block' => [
+        "# AGENTS.md\n\nPasted line.\r\nMore.\n",
+        "# AGENTS.md\n\nPasted line.\r\nMore.\n\n".syncedBlock()."\n",
+    ],
+    'LF with one pasted CRLF line, and the block' => [
+        "# AGENTS.md\n\nPasted line.\r\nMore.\n\n".syncedBlock()."\n",
+        "# AGENTS.md\n\nPasted line.\r\nMore.\n\n".syncedBlock()."\n",
+    ],
+    'CRLF with an LF block' => [
+        str_replace("\n", "\r\n", FLEX_SECTION)."\r\n".syncedBlock()."\r\n",
+        str_replace("\n", "\r\n", FLEX_SECTION)."\r\n".syncedBlock()."\r\n",
+    ],
+]);
+
 it('writes the rules in the line endings of AGENTS.md, whatever those of ai/quality.md', function (string $lineEnding): void {
     $rules = new AgentRules("## Quality\r\n\r\n- Run `%check-command%`.\r\n");
 

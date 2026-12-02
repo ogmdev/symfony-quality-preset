@@ -54,7 +54,9 @@ final readonly class AgentRules
 
     private function lineEndingOf(string $agentsMd): string
     {
-        return str_contains($agentsMd, "\r\n") ? "\r\n" : "\n";
+        $referenceLineBreak = strpos($agentsMd, "\n", (int) strpos($agentsMd, self::BEGIN_MARKER));
+
+        return false !== $referenceLineBreak && $referenceLineBreak > 0 && "\r" === $agentsMd[$referenceLineBreak - 1] ? "\r\n" : "\n";
     }
 
     /**

@@ -236,7 +236,7 @@ Run from the project root, it:
 
 - appends the block to an `AGENTS.md` that has none, and creates the file if it is missing;
 - replaces the block on the next run, and leaves the rest of the file byte for byte, such as the Flex recipe section and the project's own;
-- writes and compares the block in the line endings of the file: an `AGENTS.md` checked out in CRLF, as Git does on Windows with `core.autocrlf`, stays in CRLF and passes `--check`;
+- writes and compares the block in the line ending of the block already there, or else of the file's first line: an `AGENTS.md` checked out in CRLF, as Git does on Windows with `core.autocrlf`, stays in CRLF and passes `--check`, and a CRLF line pasted into an LF file changes nothing;
 - refuses an `AGENTS.md` whose markers do not pair, without writing.
 
 `--check` writes nothing, and exits non-zero when the block is missing or differs from `ai/quality.md`. Run it in the project's quality task, so that a hand edit or an outdated block fails CI.
