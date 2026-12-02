@@ -258,6 +258,24 @@ The rules name two commands, which each project defines: the check command runs 
 
 Either key can be left out to keep its default. `sync-agent-rules` writes these commands into the block, and `--check` fails when the block names other ones: run `sync-agent-rules` after changing them. It refuses an unknown key, a command that is not a string, spans several lines or holds a backtick.
 
+## Adopt on an existing project
+
+The preset offers no baseline and no progressive level: the zero-baseline policy holds from adoption, so the first green check comes once every error is fixed. Adopt it in this order, one commit per step, so that the review tells hand fixes from tool rewrites:
+
+1. Install the preset and write the configs above.
+2. Compile the container, which PHPStan and Rector read: `bin/console cache:warmup --env=dev`.
+3. Measure with PHPStan, before changing any code:
+
+   ```bash
+   vendor/bin/phpstan analyse
+   vendor/bin/phpstan analyse --configuration=phpstan.tests.dist.neon
+   ```
+
+4. Fix every error both analyses report.
+5. Run Rector: `vendor/bin/rector process`. It infers types through PHPStan, so it works on types PHPStan now accepts. Run PHPStan again after it.
+6. Run PHP CS Fixer: `vendor/bin/php-cs-fixer fix`, last, so that it formats what Rector wrote.
+7. Sync the agent rules with `vendor/bin/sync-agent-rules`, and define the check and fix commands they name.
+
 ## Upgrade from 0.1
 
 - Run Rector before PHP CS Fixer in the `quality:fix` Castor task.
