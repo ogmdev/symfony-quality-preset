@@ -9,8 +9,34 @@ Shared quality tooling for Symfony applications, so that several projects stop m
 
 ## Install
 
+The preset needs PHP 8.4: its code uses PHP 8.4 syntax, and a Symfony application on PHP 8.2 or 8.3 cannot install it. It requires PHPStan 2.1, Rector 2.9 and PHP CS Fixer 3.75, or a later minor version of the same major: `^2.1`, `^2.9` and `^3.75`.
+
+The package is not on Packagist yet: until it is, `composer require` alone cannot find it. Declare its GitHub repository in the project's `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/ogmdev/symfony-quality-preset"
+        }
+    ],
+    "require-dev": {
+        "ogmdev/symfony-quality-preset": "^0.3"
+    }
+}
+```
+
 ```bash
-composer require --dev ogmdev/symfony-quality-preset
+composer update ogmdev/symfony-quality-preset --with-all-dependencies
+```
+
+`--with-all-dependencies` lets Composer raise a PHPStan, Rector or PHP CS Fixer that the project already locks below these versions; without it, the update fails on such a project.
+
+Once the package is on Packagist, drop the `repositories` entry; then a plain install works:
+
+```bash
+composer require --dev ogmdev/symfony-quality-preset --with-all-dependencies
 ```
 
 It brings PHPStan with `phpstan-symfony` and `phpstan-deprecation-rules`, `phpstan/extension-installer`, Rector and PHP CS Fixer. Allow the extension installer in `composer.json`:
@@ -96,6 +122,8 @@ vendor/bin/phpstan analyse --configuration=phpstan.tests.dist.neon
 
 `config/phpstan-tests.neon` sets `level: 8` and `tmpDir` to `var/cache/phpstan-tests`, so that both analyses keep their own cache. Included after the project's `phpstan.dist.neon`, it replaces the level that file sets: a project at level 10 still analyses its tests at level 8. To raise the tests level, set `level` in `phpstan.tests.dist.neon` itself.
 
+It also empties the `ignoreErrors` loaded before it: those of `phpstan.dist.neon`, and those a PHPStan extension ships, since PHPStan loads the extensions before the project's config. None of the extensions the preset installs or suggests ships any. The `ignoreErrors` of `phpstan.dist.neon` apply to the code only, and the tests analysis starts with none. An ignored error of the code rarely occurs in `tests/`, and `reportUnmatchedIgnoredErrors` would fail the tests analysis on it. A `path` naming one file spares an entry from that report, but `paths`, a directory or a glob does not. An error the tests must ignore goes in `phpstan.tests.dist.neon`, where it is still reported once it no longer matches.
+
 Both paths are relative to the installed config, so they land in the project's `var/cache/` whatever directory PHPStan runs from. They expect the default `vendor` directory. A project whose kernel lives elsewhere, such as a bundle with its test kernel under `tests/Application/`, sets its own `symfony.containerXmlPath`.
 
 A project without the extension installer includes the extensions by hand, before the preset: `phpstan-symfony/extension.neon` sets `symfony.containerXmlPath` to `null`, and the last include wins.
@@ -141,6 +169,16 @@ return RectorPreset::configure(__DIR__)
 ```
 
 `withSkip()` adds to the preset's skips; it does not replace them.
+
+Rector refuses some methods once the preset has called them, and fails the run with an `InvalidConfigurationException`:
+
+| Do not chain | Because the preset already |
+|---|---|
+| `withPhpSets()`, with or without a version | calls `withPhpSets()`, which Rector accepts only once |
+| `withPhpLevel()` | calls `withPhpSets()`, which Rector does not combine with it |
+| `withDeadCodeLevel()`, `withCodeQualityLevel()`, `withTypeCoverageLevel()` | applies the full `deadCode`, `codeQuality` and `typeDeclarations` sets they would duplicate |
+
+The PHP sets follow the `php` constraint of `composer.json`: change that constraint to target another version.
 
 `symfonyContainerXml:` takes another container path, relative to the project root. A project that compiles no container, such as a bundle, passes `symfonyContainerXml: null`.
 
@@ -200,13 +238,51 @@ Run from the project root, it:
 
 - appends the block to an `AGENTS.md` that has none, and creates the file if it is missing;
 - replaces the block on the next run, and leaves the rest of the file byte for byte, such as the Flex recipe section and the project's own;
+- writes and compares the block in the line ending of the block already there, or else of the file's first line: an `AGENTS.md` checked out in CRLF, as Git does on Windows with `core.autocrlf`, stays in CRLF and passes `--check`, and a CRLF line pasted into an LF file changes nothing;
 - refuses an `AGENTS.md` whose markers do not pair, without writing.
 
-`--check` writes nothing, and exits non-zero when the block is missing or differs from `ai/quality.md`. Run it in the project's quality task, so that a hand edit or an outdated block fails CI.
+`--check` writes nothing, and exits non-zero when the block is missing or differs from the rules of `ai/quality.md` written with the project's commands. Run it in the project's quality task, so that a hand edit or an outdated block fails CI.
 
 The block lives in `AGENTS.md` rather than in `vendor/` because every agent reads `AGENTS.md` and none follows an import into `vendor/`. It stays versioned, so it is read in review.
 
-The rules name two Castor tasks, which each project defines: `quality:check` runs every check read-only, `sync-agent-rules --check` included; `quality:fix` runs Rector, then PHP CS Fixer, so that the fixer formats what Rector writes.
+The rules name two commands, which each project defines: the check command runs every check read-only, `sync-agent-rules --check` included; the fix command runs Rector, then PHP CS Fixer, so that the fixer formats what Rector writes. They default to the Castor tasks `./castor quality:check` and `./castor quality:fix`. A project that runs its checks another way names its own commands in `composer.json`:
+
+```json
+{
+    "extra": {
+        "symfony-quality-preset": {
+            "check-command": "composer quality",
+            "fix-command": "composer quality:fix"
+        }
+    }
+}
+```
+
+Either key can be left out to keep its default. `ai/quality.md` holds the placeholders `%check-command%` and `%fix-command%`: read the rules in the synced block, not in `vendor/`. `sync-agent-rules` writes these commands into the block, and `--check` fails when the block names other ones: run `sync-agent-rules` after changing them. It refuses an unknown key, and a command that is not a string, `null` included, that is blank, spans several lines, or holds a backtick or a marker of the block.
+
+## Adopt on an existing project
+
+The preset offers no baseline and no progressive level: the zero-baseline policy holds from adoption, so the first green check comes once every error is fixed. Adopt it in this order, one commit per step, so that the review tells hand fixes from tool rewrites:
+
+1. Install the preset and write the configs above.
+2. Compile the container, which PHPStan and Rector read: `bin/console cache:warmup --env=dev`.
+3. Measure with PHPStan, before changing any code:
+
+   ```bash
+   vendor/bin/phpstan analyse
+   vendor/bin/phpstan analyse --configuration=phpstan.tests.dist.neon
+   ```
+
+4. Fix every error both analyses report.
+5. Run Rector: `vendor/bin/rector process`. It infers types through PHPStan, so it works on types PHPStan now accepts. Run PHPStan again after it.
+6. Run PHP CS Fixer: `vendor/bin/php-cs-fixer fix`, last, so that it formats what Rector wrote.
+7. Sync the agent rules with `vendor/bin/sync-agent-rules`, and define the check and fix commands they name.
+
+## Upgrade from 0.2
+
+- Change the constraint to `^0.3`: under 1.0, `^0.2` excludes 0.3. Until the package is on Packagist, keep or add the `vcs` repository of the [Install](#install) section.
+- The agent rules block does not change for a project that names no command: `sync-agent-rules --check` keeps passing without a sync. A project that does not run Castor names its commands in `extra.symfony-quality-preset`, then runs `vendor/bin/sync-agent-rules`.
+- The tests analysis no longer inherits the `ignoreErrors` of `phpstan.dist.neon`. A project that keeps none, as the policy asks, has nothing to do. Otherwise, repeat in `phpstan.tests.dist.neon` the entries that hide an error of `tests/`, and drop any `reportUnmatched: false` added only to keep the tests analysis green.
 
 ## Upgrade from 0.1
 
