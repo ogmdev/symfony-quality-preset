@@ -11,6 +11,12 @@
         "quality",
         "agents"
     ],
+    "authors": [
+        {
+            "name": "Olivier Grandmougin",
+            "homepage": "https://github.com/ogmdev"
+        }
+    ],
     "require": {
         "php": "^8.4",
         "friendsofphp/php-cs-fixer": "^3.75",
