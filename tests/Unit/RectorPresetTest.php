@@ -5,19 +5,6 @@ declare(strict_types=1);
 use Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector;
 
-const EMPTY_SYMFONY_CONTAINER = '<?xml version="1.0" encoding="utf-8"?><container xmlns="http://symfony.com/schema/dic/services"><services/></container>';
-
-/**
- * @return array{exitCode: int, stdout: string, stderr: string}
- */
-function rectorDryRun(string $project, ?string $workingDirectory = null): array
-{
-    return run(
-        [\PHP_BINARY, packagePath('vendor/bin/rector'), 'process', '--dry-run', '--output-format=json', '--config='.$project.'/rector.php'],
-        $workingDirectory ?? $project,
-    );
-}
-
 /**
  * @param array{exitCode: int, stdout: string, stderr: string} $result
  *
@@ -115,7 +102,7 @@ beforeEach(function (): void {
 });
 
 it('applies the prepared sets and leaves the names as written', function (): void {
-    $result = rectorDryRun($this->project);
+    $result = runRector($this->project);
 
     $changes = rectorChanges($result);
 
@@ -128,14 +115,14 @@ it('applies the prepared sets and leaves the names as written', function (): voi
 it('imports the names when the project asks for it', function (): void {
     writeRectorConfig($this->project, presetArguments: ', importNames: true');
 
-    $diff = rectorChanges(rectorDryRun($this->project))['src/Catalog.php']['diff'];
+    $diff = rectorChanges(runRector($this->project))['src/Catalog.php']['diff'];
 
     expect($diff)->toContain('+use Psr\Clock\ClockInterface;')
         ->toContain('+use Acme\Clock\SystemClock;');
 });
 
 it('leaves the coding style set to the project', function (): void {
-    $catalog = rectorChanges(rectorDryRun($this->project))['src/Catalog.php'];
+    $catalog = rectorChanges(runRector($this->project))['src/Catalog.php'];
 
     expect($catalog['applied_rectors'])->not->toContain(StrictInArrayRector::class)
         ->and($catalog['diff'])->not->toContain("in_array(\$status, ['draft', 'sent'], true)");
@@ -144,7 +131,7 @@ it('leaves the coding style set to the project', function (): void {
 it('applies the Doctrine code quality set only with doctrine/orm installed', function (?string $package, bool $applied): void {
     installPackages($this->project, null === $package ? [] : [$package]);
 
-    $diff = rectorChanges(rectorDryRun($this->project))['src/Entity/Product.php']['diff'] ?? '';
+    $diff = rectorChanges(runRector($this->project))['src/Entity/Product.php']['diff'] ?? '';
 
     expect(str_contains($diff, 'Types::STRING'))->toBe($applied, $diff);
 })->with([
@@ -155,7 +142,7 @@ it('applies the Doctrine code quality set only with doctrine/orm installed', fun
 it('leaves the Symfony generated files and var/ alone, next to the project skips', function (): void {
     writeRectorConfig($this->project, [StrictInArrayRector::class]);
 
-    $changes = rectorChanges(rectorDryRun($this->project));
+    $changes = rectorChanges(runRector($this->project));
 
     expect($changes)->toHaveKey('src/Catalog.php')
         ->not->toHaveKey('config/reference.php')
@@ -164,13 +151,13 @@ it('leaves the Symfony generated files and var/ alone, next to the project skips
 });
 
 it('caches in the project var/cache', function (): void {
-    rectorDryRun($this->project);
+    runRector($this->project);
 
     expect($this->project.'/var/cache/rector')->toBeDirectory();
 });
 
 it('refuses to run from outside the project root', function (): void {
-    $result = rectorDryRun($this->project, dirname($this->project));
+    $result = runRector($this->project, workingDirectory: dirname($this->project));
 
     expect($result['exitCode'])->not->toBe(0)
         ->and(output($result))->toContain('Run Rector from the project root');
@@ -179,7 +166,7 @@ it('refuses to run from outside the project root', function (): void {
 it('refuses to run without the compiled container, and names the command that compiles it', function (): void {
     unlink($this->project.'/var/cache/dev/App_KernelDevDebugContainer.xml');
 
-    $result = rectorDryRun($this->project);
+    $result = runRector($this->project);
 
     expect($result['exitCode'])->not->toBe(0)
         ->and(output($result))->toContain('bin/console cache:warmup --env=dev');
@@ -189,7 +176,7 @@ it('runs without a container when the project compiles none', function (): void 
     unlink($this->project.'/var/cache/dev/App_KernelDevDebugContainer.xml');
     writeRectorConfig($this->project, presetArguments: ', symfonyContainerXml: null');
 
-    $result = rectorDryRun($this->project);
+    $result = runRector($this->project);
 
     expect($result['exitCode'])->toBe(2, output($result))
         ->and(rectorChanges($result))->toHaveKey('src/Catalog.php');

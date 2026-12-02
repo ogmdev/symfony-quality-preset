@@ -19,6 +19,7 @@ final class PhpCsFixerPreset
                 '@Symfony' => true,
                 '@Symfony:risky' => true,
                 'declare_strict_types' => true,
+                'fully_qualified_strict_types' => ['import_symbols' => true],
                 ...self::rulesForPestClosures(new InstalledPackages($projectRoot)),
             ])
             ->setFinder($finder ?? self::finder($projectRoot));
@@ -30,7 +31,17 @@ final class PhpCsFixerPreset
             ->in(self::sourceRoots($projectRoot))
             ->ignoreDotFiles(true)
             ->exclude(['var', 'vendor', 'public/assets', 'assets/vendor'])
-            ->notPath(['config/bundles.php', 'config/reference.php']);
+            ->notPath(self::projectRootPatterns(SymfonyOwnedFiles::PATHS));
+    }
+
+    /**
+     * @param list<string> $paths
+     *
+     * @return list<string>
+     */
+    private static function projectRootPatterns(array $paths): array
+    {
+        return array_map(static fn (string $path): string => '#^'.preg_quote($path, '#').'$#', $paths);
     }
 
     /**

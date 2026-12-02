@@ -4,7 +4,7 @@ Shared quality tooling for Symfony applications, so that several projects stop m
 
 - two PHPStan base configs: level 9 for the code, level 8 for `tests/`, no baseline;
 - a Rector config factory: PHP, Composer-based, attribute and prepared sets, the compiled container, common skips, cache, opt-in name imports, parallel runs;
-- a PHP CS Fixer config factory: `@Symfony`, `@Symfony:risky` and strict types;
+- a PHP CS Fixer config factory: `@Symfony`, `@Symfony:risky`, strict types and name imports;
 - agent rules, synced into the project's `AGENTS.md`.
 
 ## Install
@@ -41,6 +41,19 @@ The configs take the names the Symfony Flex recipes create. The `.dist` file is 
 | Rector | `rector.php` | — |
 
 `phpstan.tests.dist.neon` follows no recipe: it takes the same form, with the `.tests` variant written like `.env.test`.
+
+## Files Symfony owns
+
+Rector and PHP CS Fixer leave alone the files that Symfony tooling writes, or that a Flex recipe copies for the project to keep as is. A rewrite there is undone by the next command or turns into a conflict at the next `composer recipes:update`:
+
+| File | Written by |
+|---|---|
+| `config/bundles.php` | Flex, at each `composer require` or `remove` |
+| `config/reference.php` | `cache:warmup` |
+| `importmap.php` | `importmap:require`, which rewrites the whole file |
+| `config/preload.php`, `public/index.php`, `tests/bootstrap.php` | their Flex recipe |
+
+`src/Kernel.php` also comes from a recipe, but the project edits it: both tools cover it. `SymfonyOwnedFiles::PATHS` holds the list both presets read.
 
 ## PHPStan
 
@@ -87,7 +100,7 @@ Both paths are relative to the installed config, so they land in the project's `
 
 A project without the extension installer includes the extensions by hand, before the preset: `phpstan-symfony/extension.neon` sets `symfony.containerXmlPath` to `null`, and the last include wins.
 
-A project may raise either level, never lower it. The baseline policy is to keep none: a new error is fixed, not baselined.
+The two levels are independent floors, 9 for the code and 8 for the tests: raising the code level leaves the tests at 8, and PHPStan offers no way to derive one level from the other. A project raises either floor in its own file, never lowers it. The baseline policy is to keep none: a new error is fixed, not baselined.
 
 ## Rector
 
@@ -114,9 +127,9 @@ The preset:
 - turns annotations into attributes for Symfony, for Doctrine when `doctrine/orm` is installed and for PHPUnit when `phpunit/phpunit` is installed;
 - applies the prepared sets `deadCode`, `codeQuality`, `typeDeclarations` and `symfonyCodeQuality`, plus `doctrineCodeQuality` when `doctrine/orm` is installed;
 - reads the compiled container from `var/cache/dev/App_KernelDevDebugContainer.xml`, and refuses to run without it;
-- skips `config/reference.php`, `config/bundles.php` and `var/`;
+- skips `var/` and the [files Symfony owns](#files-symfony-owns);
 - caches in `var/cache/rector`;
-- leaves names as written. Pass `importNames: true` to import them and remove unused imports, docblocks and global short classes left alone;
+- writes the class names it introduces fully qualified, and leaves PHP CS Fixer to import them. `importNames: true` stays for the projects that set it in 0.1: Rector then imports names outside docblocks itself;
 - runs 3 processes in parallel. Pass `parallelProcesses:` to change that, or chain `->withoutParallel()`.
 
 It leaves out `codingStyle`, `privatization` and `symfonyConfigs`. A project that wants one chains a second `withPreparedSets()`, which adds to the first:
@@ -148,8 +161,9 @@ return PhpCsFixerPreset::configure(__DIR__);
 The config:
 
 - applies `@Symfony`, `@Symfony:risky` and `declare_strict_types`;
+- imports every fully qualified class name outside the global namespace, those Rector introduces included: imports are the fixer's job;
 - turns `static_lambda` off when `pestphp/pest` is installed, since Pest binds `$this` to its test closures;
-- finds the PHP files of the project root and of the Castor tasks in `.castor/`, except `var/`, `vendor/`, `public/assets/`, `assets/vendor/`, `config/reference.php`, `config/bundles.php` and the other dot directories.
+- finds the PHP files of the project root and of the Castor tasks in `.castor/`, except `var/`, `vendor/`, `public/assets/`, `assets/vendor/`, the [files Symfony owns](#files-symfony-owns) and the other dot directories.
 
 The project adds its own exclusions through `finder()`, and its own rules through `setRules()`:
 
@@ -192,7 +206,14 @@ Run from the project root, it:
 
 The block lives in `AGENTS.md` rather than in `vendor/` because every agent reads `AGENTS.md` and none follows an import into `vendor/`. It stays versioned, so it is read in review.
 
-The rules name two Castor tasks, which each project defines: `quality:check` runs every check read-only, `sync-agent-rules --check` included; `quality:fix` runs PHP CS Fixer, then Rector.
+The rules name two Castor tasks, which each project defines: `quality:check` runs every check read-only, `sync-agent-rules --check` included; `quality:fix` runs Rector, then PHP CS Fixer, so that the fixer formats what Rector writes.
+
+## Upgrade from 0.1
+
+- Run Rector before PHP CS Fixer in the `quality:fix` Castor task.
+- Run `vendor/bin/sync-agent-rules`: the block in `AGENTS.md` changed, and `--check` fails until it is synced.
+- Run `quality:fix` once: the fixer now imports every fully qualified class name, those written by hand included.
+- Rector and PHP CS Fixer no longer touch `config/preload.php`, `public/index.php`, `tests/bootstrap.php` and `importmap.php`. Whatever 0.1 rewrote there stays: restore the recipe version if the project wants it back.
 
 ## Development
 

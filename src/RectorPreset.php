@@ -39,8 +39,7 @@ final class RectorPreset
                 symfonyCodeQuality: true,
             )
             ->withSkip([
-                $projectRoot.'/config/bundles.php',
-                $projectRoot.'/config/reference.php',
+                ...array_map(static fn (string $path): string => $projectRoot.'/'.$path, SymfonyOwnedFiles::PATHS),
                 $projectRoot.'/var',
             ])
             ->withCache(cacheDirectory: $projectRoot.'/var/cache/rector')

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Ogmdev\SymfonyQualityPreset\Tests\TemporaryDirectories;
 
+const EMPTY_SYMFONY_CONTAINER = '<?xml version="1.0" encoding="utf-8"?><container xmlns="http://symfony.com/schema/dic/services"><services/></container>';
+
 pest()->afterEach(function (): void {
     foreach (TemporaryDirectories::$created as $directory) {
         removeDirectory($directory);
@@ -74,6 +76,44 @@ function run(array $command, string $workingDirectory, array $environment = []):
     unlink($stderrFile);
 
     return $result;
+}
+
+/**
+ * @return array{exitCode: int, stdout: string, stderr: string}
+ */
+function runRector(string $project, bool $dryRun = true, ?string $workingDirectory = null): array
+{
+    return run(
+        [\PHP_BINARY, packagePath('vendor/bin/rector'), 'process', ...($dryRun ? ['--dry-run'] : []), '--output-format=json', '--config='.$project.'/rector.php'],
+        $workingDirectory ?? $project,
+    );
+}
+
+/**
+ * @return array{exitCode: int, stdout: string, stderr: string}
+ */
+function runPhpCsFixer(string $project, bool $dryRun = true): array
+{
+    return run(
+        [\PHP_BINARY, packagePath('vendor/bin/php-cs-fixer'), 'fix', ...($dryRun ? ['--dry-run', '--diff'] : []), '--format=json', '--using-cache=no', '--config='.$project.'/.php-cs-fixer.dist.php'],
+        $project,
+        ['PHP_CS_FIXER_IGNORE_ENV' => '1'],
+    );
+}
+
+function writePhpCsFixerConfig(string $project, string $configure = 'PhpCsFixerPreset::configure(__DIR__)'): void
+{
+    writeFile($project.'/.php-cs-fixer.dist.php', sprintf(<<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        require_once %s;
+
+        use Ogmdev\SymfonyQualityPreset\PhpCsFixerPreset;
+
+        return %s;
+        PHP, var_export(packagePath('vendor/autoload.php'), true), $configure));
 }
 
 function temporaryDirectory(string $prefix): string

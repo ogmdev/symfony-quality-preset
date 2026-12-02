@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Ogmdev\SymfonyQualityPreset\RectorPreset;
 
-return RectorPreset::configure(__DIR__, symfonyContainerXml: null, importNames: true)
+return RectorPreset::configure(__DIR__, symfonyContainerXml: null)
     ->withPaths([
         __DIR__.'/bin',
         __DIR__.'/src',
