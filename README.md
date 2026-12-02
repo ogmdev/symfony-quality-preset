@@ -256,7 +256,7 @@ The rules name two commands, which each project defines: the check command runs 
 }
 ```
 
-Either key can be left out to keep its default. `sync-agent-rules` writes these commands into the block, and `--check` fails when the block names other ones: run `sync-agent-rules` after changing them. It refuses an unknown key, a command that is not a string, spans several lines or holds a backtick.
+Either key can be left out to keep its default. `sync-agent-rules` writes these commands into the block, and `--check` fails when the block names other ones: run `sync-agent-rules` after changing them. It refuses an unknown key, and a command that is not a string, `null` included, that is blank, spans several lines, or holds a backtick or a marker of the block.
 
 ## Adopt on an existing project
 

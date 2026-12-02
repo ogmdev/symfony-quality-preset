@@ -86,9 +86,18 @@ it('refuses a malformed command setting, without writing', function (mixed $sett
 })->with([
     'a misspelt key' => [['check' => 'make check'], 'not "check"'],
     'a list' => [['make check'], 'must be an object'],
-    'a command that is no string' => [['check-command' => ['make', 'check']], 'must be a command on one line'],
-    'a command that breaks the code span' => [['fix-command' => 'make `fix`'], 'must be a command on one line'],
+    'null settings' => [null, 'must be an object'],
+    'a command that is no string' => [['check-command' => ['make', 'check']], 'check-command in composer.json must be a string'],
+    'a null command' => [['fix-command' => null], 'fix-command in composer.json must be a string'],
+    'a blank command' => [['check-command' => ' '], 'check-command must be a command on one line'],
+    'a command that breaks the code span' => [['fix-command' => 'make `fix`'], 'fix-command must be a command on one line'],
+    'a command that holds a marker' => [['fix-command' => 'make fix '.AgentRules::END_MARKER], 'fix-command must be a command on one line'],
 ]);
+
+it('refuses a command that would break the block, however it is built', function (): void {
+    expect(static fn (): QualityCommands => new QualityCommands(fix: "make\nfix"))
+        ->toThrow(InvalidArgumentException::class, 'fix-command must be a command on one line');
+});
 
 it('fails the check on a missing or outdated block, without writing', function (string $agentsMd): void {
     writeFile($this->project.'/AGENTS.md', $agentsMd);
