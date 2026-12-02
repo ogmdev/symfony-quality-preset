@@ -11,33 +11,11 @@ Shared quality tooling for Symfony applications, so that several projects stop m
 
 The preset needs PHP 8.4: its code uses PHP 8.4 syntax, and a Symfony application on PHP 8.2 or 8.3 cannot install it. It requires PHPStan 2.1, Rector 2.9 and PHP CS Fixer 3.75, or a later minor version of the same major: `^2.1`, `^2.9` and `^3.75`.
 
-The package is not on Packagist yet: until it is, `composer require` alone cannot find it. Declare its GitHub repository in the project's `composer.json`:
-
-```json
-{
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/ogmdev/symfony-quality-preset"
-        }
-    ],
-    "require-dev": {
-        "ogmdev/symfony-quality-preset": "^0.3"
-    }
-}
-```
-
-```bash
-composer update ogmdev/symfony-quality-preset --with-all-dependencies
-```
-
-`--with-all-dependencies` lets Composer raise a PHPStan, Rector or PHP CS Fixer that the project already locks below these versions; without it, the update fails on such a project.
-
-Once the package is on Packagist, drop the `repositories` entry; then a plain install works:
-
 ```bash
 composer require --dev ogmdev/symfony-quality-preset --with-all-dependencies
 ```
+
+`--with-all-dependencies` lets Composer raise a PHPStan, Rector or PHP CS Fixer that the project already locks below these versions; without it, the install fails on such a project.
 
 It brings PHPStan with `phpstan-symfony` and `phpstan-deprecation-rules`, `phpstan/extension-installer`, Rector and PHP CS Fixer. Allow the extension installer in `composer.json`:
 
@@ -280,7 +258,7 @@ The preset offers no baseline and no progressive level: the zero-baseline policy
 
 ## Upgrade from 0.2
 
-- Change the constraint to `^0.3`: under 1.0, `^0.2` excludes 0.3. Until the package is on Packagist, keep or add the `vcs` repository of the [Install](#install) section.
+- Change the constraint to `^0.3`: under 1.0, `^0.2` excludes 0.3. The package is on Packagist from 0.3: drop the `vcs` repository that 0.2 needed.
 - The agent rules block does not change for a project that names no command: `sync-agent-rules --check` keeps passing without a sync. A project that does not run Castor names its commands in `extra.symfony-quality-preset`, then runs `vendor/bin/sync-agent-rules`.
 - The tests analysis no longer inherits the `ignoreErrors` of `phpstan.dist.neon`. A project that keeps none, as the policy asks, has nothing to do. Otherwise, repeat in `phpstan.tests.dist.neon` the entries that hide an error of `tests/`, and drop any `reportUnmatched: false` added only to keep the tests analysis green.
 
