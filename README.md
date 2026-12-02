@@ -9,6 +9,30 @@ Shared quality tooling for Symfony applications, so that several projects stop m
 
 ## Install
 
+The preset needs PHP 8.4: its code uses PHP 8.4 syntax, and a Symfony application on PHP 8.2 or 8.3 cannot install it. It requires PHPStan 2.1, Rector 2.9 and PHP CS Fixer 3.75 or later.
+
+The package is not on Packagist yet: until it is, `composer require` alone cannot find it. Declare its GitHub repository in the project's `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/ogmdev/symfony-quality-preset"
+        }
+    ],
+    "require-dev": {
+        "ogmdev/symfony-quality-preset": "^0.3"
+    }
+}
+```
+
+```bash
+composer update ogmdev/symfony-quality-preset
+```
+
+Once the package is on Packagist, drop the `repositories` entry; then a plain install works:
+
 ```bash
 composer require --dev ogmdev/symfony-quality-preset
 ```
