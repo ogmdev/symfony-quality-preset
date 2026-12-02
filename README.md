@@ -230,7 +230,20 @@ Run from the project root, it:
 
 The block lives in `AGENTS.md` rather than in `vendor/` because every agent reads `AGENTS.md` and none follows an import into `vendor/`. It stays versioned, so it is read in review.
 
-The rules name two Castor tasks, which each project defines: `quality:check` runs every check read-only, `sync-agent-rules --check` included; `quality:fix` runs Rector, then PHP CS Fixer, so that the fixer formats what Rector writes.
+The rules name two commands, which each project defines: the check command runs every check read-only, `sync-agent-rules --check` included; the fix command runs Rector, then PHP CS Fixer, so that the fixer formats what Rector writes. They default to the Castor tasks `./castor quality:check` and `./castor quality:fix`. A project that runs its checks another way names its own commands in `composer.json`:
+
+```json
+{
+    "extra": {
+        "symfony-quality-preset": {
+            "check-command": "composer quality",
+            "fix-command": "composer quality:fix"
+        }
+    }
+}
+```
+
+Either key can be left out to keep its default. `sync-agent-rules` writes these commands into the block, and `--check` fails when the block names other ones: run `sync-agent-rules` after changing them. It refuses an unknown key, a command that is not a string, spans several lines or holds a backtick.
 
 ## Upgrade from 0.1
 

@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use Ogmdev\SymfonyQualityPreset\AgentRules;
+use Ogmdev\SymfonyQualityPreset\QualityCommands;
 
 require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__).'/vendor/autoload.php';
 
@@ -19,9 +20,9 @@ if ([] !== $unknown) {
 $check = in_array('--check', $options, true);
 $agentsMdPath = getcwd().'/AGENTS.md';
 $agentsMd = is_file($agentsMdPath) ? (string) file_get_contents($agentsMdPath) : '';
-$rules = AgentRules::fromPackage();
 
 try {
+    $rules = AgentRules::fromPackage(QualityCommands::fromComposerJson(getcwd().'/composer.json'));
     $synced = $rules->isSyncedIn($agentsMd);
     $updated = $rules->syncedInto($agentsMd);
 } catch (RuntimeException $exception) {

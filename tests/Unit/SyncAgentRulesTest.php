@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Ogmdev\SymfonyQualityPreset\AgentRules;
+use Ogmdev\SymfonyQualityPreset\QualityCommands;
 
 const FLEX_SECTION = "# AGENTS.md\n\n<!-- BEGIN SYMFONY -->\nThe framework-bundle recipe section.\n<!-- END SYMFONY -->\n";
 const PROJECT_SECTION = "\n## This project\n\nRun the app with `castor start`.\n";
@@ -44,12 +45,50 @@ it('replaces an outdated block, and nothing around it', function (): void {
     expect(file_get_contents($this->project.'/AGENTS.md'))->toBe(FLEX_SECTION."\n".syncedBlock().PROJECT_SECTION);
 });
 
-it('writes the rules shipped in ai/quality.md', function (): void {
+it('writes the rules shipped in ai/quality.md, with the Castor commands by default', function (): void {
+    writeJson($this->project.'/composer.json', ['extra' => ['other-plugin' => ['check-command' => 'make check']]]);
+
     syncAgentRules($this->project);
 
-    expect(file_get_contents($this->project.'/AGENTS.md'))->toContain((string) file_get_contents(packagePath('ai/quality.md')))
-        ->toContain('./castor quality:check');
+    expect(file_get_contents($this->project.'/AGENTS.md'))->toContain(strtr((string) file_get_contents(packagePath('ai/quality.md')), [
+        AgentRules::CHECK_COMMAND_PLACEHOLDER => './castor quality:check',
+        AgentRules::FIX_COMMAND_PLACEHOLDER => './castor quality:fix',
+    ]));
 });
+
+it('writes the commands the project names in composer.json, and checks them', function (): void {
+    $commands = static fn (string $check, string $fix): array => ['extra' => [QualityCommands::COMPOSER_EXTRA_KEY => [
+        QualityCommands::CHECK_COMMAND_KEY => $check,
+        QualityCommands::FIX_COMMAND_KEY => $fix,
+    ]]];
+    writeJson($this->project.'/composer.json', $commands('composer quality', 'composer quality:fix'));
+
+    syncAgentRules($this->project);
+    $synced = syncAgentRules($this->project, ['--check']);
+    writeJson($this->project.'/composer.json', $commands('make check', 'composer quality:fix'));
+    $renamed = syncAgentRules($this->project, ['--check']);
+
+    expect(file_get_contents($this->project.'/AGENTS.md'))->toContain('Run `composer quality` before')
+        ->toContain('Run `composer quality:fix` (Rector')
+        ->not->toContain('castor')
+        ->and($synced['exitCode'])->toBe(0, output($synced))
+        ->and($renamed['exitCode'])->toBe(1);
+});
+
+it('refuses a malformed command setting, without writing', function (mixed $settings, string $message): void {
+    writeJson($this->project.'/composer.json', ['extra' => [QualityCommands::COMPOSER_EXTRA_KEY => $settings]]);
+
+    $result = syncAgentRules($this->project);
+
+    expect($result['exitCode'])->toBe(1)
+        ->and(output($result))->toContain($message)
+        ->and($this->project.'/AGENTS.md')->not->toBeFile();
+})->with([
+    'a misspelt key' => [['check' => 'make check'], 'not "check"'],
+    'a list' => [['make check'], 'must be an object'],
+    'a command that is no string' => [['check-command' => ['make', 'check']], 'must be a command on one line'],
+    'a command that breaks the code span' => [['fix-command' => 'make `fix`'], 'must be a command on one line'],
+]);
 
 it('fails the check on a missing or outdated block, without writing', function (string $agentsMd): void {
     writeFile($this->project.'/AGENTS.md', $agentsMd);

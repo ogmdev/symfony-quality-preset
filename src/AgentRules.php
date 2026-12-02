@@ -8,19 +8,28 @@ final readonly class AgentRules
 {
     public const string BEGIN_MARKER = '<!-- BEGIN OGMDEV_QUALITY_PRESET -->';
     public const string END_MARKER = '<!-- END OGMDEV_QUALITY_PRESET -->';
+    public const string CHECK_COMMAND_PLACEHOLDER = '%check-command%';
+    public const string FIX_COMMAND_PLACEHOLDER = '%fix-command%';
 
-    public function __construct(private string $rules)
-    {
+    public function __construct(
+        private string $rules,
+        private QualityCommands $commands = new QualityCommands(),
+    ) {
     }
 
-    public static function fromPackage(): self
+    public static function fromPackage(QualityCommands $commands = new QualityCommands()): self
     {
-        return new self((string) file_get_contents(__DIR__.'/../ai/quality.md'));
+        return new self((string) file_get_contents(__DIR__.'/../ai/quality.md'), $commands);
     }
 
     public function block(): string
     {
-        return self::BEGIN_MARKER."\n".rtrim($this->rules, "\n")."\n".self::END_MARKER;
+        $rules = strtr($this->rules, [
+            self::CHECK_COMMAND_PLACEHOLDER => $this->commands->check,
+            self::FIX_COMMAND_PLACEHOLDER => $this->commands->fix,
+        ]);
+
+        return self::BEGIN_MARKER."\n".rtrim($rules, "\n")."\n".self::END_MARKER;
     }
 
     public function isSyncedIn(string $agentsMd): bool
