@@ -168,6 +168,16 @@ return RectorPreset::configure(__DIR__)
 
 `withSkip()` adds to the preset's skips; it does not replace them.
 
+Rector refuses some methods once the preset has called them, and fails the run with an `InvalidConfigurationException`:
+
+| Do not chain | Because the preset already |
+|---|---|
+| `withPhpSets()`, with or without a version | calls `withPhpSets()`, which Rector accepts only once |
+| `withPhpLevel()` | calls `withPhpSets()`, which Rector does not combine with it |
+| `withDeadCodeLevel()`, `withCodeQualityLevel()`, `withTypeCoverageLevel()` | applies the full `deadCode`, `codeQuality` and `typeDeclarations` sets they would duplicate |
+
+The PHP sets follow the `php` constraint of `composer.json`: change that constraint to target another version.
+
 `symfonyContainerXml:` takes another container path, relative to the project root. A project that compiles no container, such as a bundle, passes `symfonyContainerXml: null`.
 
 Rector reads `composer.json` and `vendor/composer/installed.json` from the working directory, so the preset refuses to run from anywhere but the project root it was given.
