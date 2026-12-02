@@ -9,17 +9,8 @@ Shared quality tooling for Symfony applications, so that several projects stop m
 
 ## Install
 
-The package is installed from GitHub:
-
-```json
-{
-    "repositories": [
-        { "type": "vcs", "url": "https://github.com/ogmdev/symfony-quality-preset" }
-    ],
-    "require-dev": {
-        "ogmdev/symfony-quality-preset": "^0.1"
-    }
-}
+```bash
+composer require --dev ogmdev/symfony-quality-preset
 ```
 
 It brings PHPStan with `phpstan-symfony` and `phpstan-deprecation-rules`, `phpstan/extension-installer`, Rector and PHP CS Fixer. Allow the extension installer in `composer.json`:
