@@ -120,6 +120,8 @@ vendor/bin/phpstan analyse --configuration=phpstan.tests.dist.neon
 
 `config/phpstan-tests.neon` sets `level: 8` and `tmpDir` to `var/cache/phpstan-tests`, so that both analyses keep their own cache. Included after the project's `phpstan.dist.neon`, it replaces the level that file sets: a project at level 10 still analyses its tests at level 8. To raise the tests level, set `level` in `phpstan.tests.dist.neon` itself.
 
+It also empties the `ignoreErrors` included before it, those of `phpstan.dist.neon` among them: they apply to the code only, and the tests analysis starts with none. An ignored error of the code rarely occurs in `tests/`, and `reportUnmatchedIgnoredErrors` would fail the tests analysis on it. A `path` naming one file spares an entry from that report, but `paths`, a directory or a glob does not. An error the tests must ignore goes in `phpstan.tests.dist.neon`, where it is still reported once it no longer matches.
+
 Both paths are relative to the installed config, so they land in the project's `var/cache/` whatever directory PHPStan runs from. They expect the default `vendor` directory. A project whose kernel lives elsewhere, such as a bundle with its test kernel under `tests/Application/`, sets its own `symfony.containerXmlPath`.
 
 A project without the extension installer includes the extensions by hand, before the preset: `phpstan-symfony/extension.neon` sets `symfony.containerXmlPath` to `null`, and the last include wins.

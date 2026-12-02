@@ -142,6 +142,21 @@ it('keeps its cache and reads the container in the project var/cache, whatever d
         ->and(canonicalPath($parameters['symfony']['containerXmlPath']))->toBe(canonicalPath($this->project.'/var/cache/dev/App_KernelDevDebugContainer.xml'));
 });
 
+it('leaves the ignored errors of the code out of the tests analysis', function (): void {
+    writeProjectPhpStanConfig($this->project, [preg_quote(LEVEL_8_ERROR, '#'), LEVEL_9_ERROR]);
+    writeProjectTestsPhpStanConfig($this->project);
+
+    $code = phpstanAnalyse($this->project, 'phpstan.dist.neon');
+    $tests = phpstanAnalyse($this->project, 'phpstan.tests.dist.neon');
+
+    expect(output($code))->not->toContain(LEVEL_8_ERROR)
+        ->not->toContain(LEVEL_9_ERROR)
+        ->not->toContain('was not matched')
+        ->and(output($tests))->not->toContain('was not matched')
+        ->and($tests['stdout'])->toContain('tests/InvoiceTest.php')
+        ->toContain(LEVEL_8_ERROR);
+});
+
 it('analyses the tests at level 8, even under a project that raised its own level', function (): void {
     writeProjectPhpStanConfig($this->project, level: 10);
     writeProjectTestsPhpStanConfig($this->project);
